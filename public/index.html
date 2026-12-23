@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Café Finder | Discover Mumbai</title>
+  <meta name="description" content="Discover beautiful cafés, hidden gems and coffee experiences across Mumbai, on a map.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/locomotive-scroll@5.1.2/dist/locomotive-scroll.css">
+  <link rel="stylesheet" href="/style.css">
+  <!-- Locomotive Scroll v5 is built on Lenis, so it imports "lenis" by name. Map the names to CDN files. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "lenis": "https://cdn.jsdelivr.net/npm/lenis@1.3.27/dist/lenis.mjs",
+      "locomotive-scroll": "https://cdn.jsdelivr.net/npm/locomotive-scroll@5.1.2/dist/locomotive-scroll.mjs"
+    }
+  }
+  </script>
+</head>
+
+<body>
+  <div class="preloader" id="preloader" aria-hidden="true">
+    <div class="pre-logo">Café<span>Finder.</span></div>
+    <div class="pre-bar"><i id="pre-fill"></i></div>
+    <div class="pre-num"><span id="pre-num">0</span>%</div>
+  </div>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+
+  <header class="navbar" id="navbar">
+    <a class="logo" href="#top">Café<span>Finder.</span></a>
+    <nav aria-label="Main">
+      <a href="#favourites" data-scroll-to>Favourites</a>
+      <a href="#explore" data-scroll-to>Explore</a>
+      <a href="#about" data-scroll-to>About</a>
+    </nav>
+    <span class="city">📍 Mumbai, India</span>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero" id="hero">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="hero-grain" aria-hidden="true"></div>
+      <div class="big-word" aria-hidden="true" data-scroll data-scroll-speed="-0.25">COFFEE</div>
+
+      <div class="hero-inner" id="hero-inner">
+        <p class="eyebrow hero-eyebrow">YOUR CITY. YOUR NEXT FAVOURITE SPOT.</p>
+        <h1>
+          <span class="ln"><span>Find your corner</span></span>
+          <span class="ln"><span>of <em>coffee heaven.</em></span></span>
+        </h1>
+        <p class="hero-text">Discover beautiful cafés, hidden gems and coffee experiences across Mumbai.</p>
+        <div class="hero-actions">
+          <a class="explore-btn magnetic" href="#explore" data-scroll-to>Explore cafés <span>↗</span></a>
+          <a class="ghost-btn magnetic" href="#favourites" data-scroll-to>Crowd favourites</a>
+        </div>
+        <dl class="hero-stats">
+          <div><dt>Cafés mapped</dt><dd id="stat-count">–</dd></div>
+          <div><dt>Average rating</dt><dd id="stat-rating">–</dd></div>
+          <div><dt>Reviews read</dt><dd id="stat-reviews">–</dd></div>
+        </dl>
+      </div>
+      <div class="scroll-cue" aria-hidden="true"><i></i>Scroll</div>
+    </section>
+
+    <!-- MARQUEE -->
+    <div class="marquee" aria-hidden="true"><div id="marquee-track"></div></div>
+
+    <!-- CROWD FAVOURITES: horizontal scroll, filled from the API data -->
+    <section class="fav" id="favourites" hidden>
+      <div class="fav-pin">
+        <div class="fav-head">
+          <div>
+            <p class="eyebrow">LOVED BY MANY</p>
+            <h2>Crowd <em>favourites.</em></h2>
+          </div>
+          <span class="hint">Keep scrolling →</span>
+        </div>
+        <div class="fav-track" id="fav-track"></div>
+        <div class="fav-prog"><i id="fav-prog"></i></div>
+      </div>
+    </section>
+
+    <!-- EXPLORE -->
+    <section class="explore" id="explore">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">CURATED FOR YOU</p>
+          <h2>Explore Mumbai</h2>
+        </div>
+        <span id="cafe-count" aria-live="polite">Loading cafés...</span>
+      </div>
+
+      <div class="explore-grid">
+        <div class="list-col">
+          <div class="toolbar">
+            <div class="search-wrap">
+              <span aria-hidden="true">⌕</span>
+              <input id="search-input" type="search" placeholder="Search cafés or locations..." aria-label="Search cafés or locations">
+            </div>
+            <div class="toolbar-row">
+              <div class="filters" role="group" aria-label="Filter by type">
+                <i class="pill" id="pill" aria-hidden="true"></i>
+                <button class="filter active" data-filter="all">All cafés</button>
+                <button class="filter" data-filter="cafe">Cafés</button>
+                <button class="filter" data-filter="coffee_shop">Coffee shops</button>
+              </div>
+              <label class="sort">
+                <span class="sr-only">Sort by</span>
+                <select id="sort-select">
+                  <option value="popular">Most popular</option>
+                  <option value="rating">Top rated</option>
+                  <option value="reviews">Most reviewed</option>
+                  <option value="nearest" disabled>Nearest to me</option>
+                </select>
+              </label>
+              <button class="near-btn" id="near-btn" type="button">◎ Near me</button>
+            </div>
+            <p class="demo-note" id="demo-note" hidden>Showing demo data. Add GOOGLE_MAPS_API_KEY to your .env file to load real cafés.</p>
+          </div>
+          <div id="cafe-container" class="cafe-grid">
+            <p class="loading">Discovering Mumbai cafés...</p>
+          </div>
+        </div>
+
+        <aside class="map-col" aria-label="Map of cafés">
+          <div id="cafe-map"></div>
+          <p class="map-hint">Hover a card to find it on the map. Click a pin to jump to its card.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section class="about" id="about">
+      <div class="about-bean b1" aria-hidden="true" data-scroll data-scroll-speed="0.25"></div>
+      <div class="about-bean b2" aria-hidden="true" data-scroll data-scroll-speed="-0.18"></div>
+      <p class="eyebrow">MADE FOR COFFEE LOVERS</p>
+      <h2 id="about-words">Every cup has a place.</h2>
+      <p class="about-sub">Find your next favourite café, one neighbourhood at a time.</p>
+    </section>
+  </main>
+
+  <footer>© 2026 CaféFinder. Made for Mumbai.</footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/motion@14.14.0/dist/motion.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="/script.js"></script>
+</body>
+</html>
